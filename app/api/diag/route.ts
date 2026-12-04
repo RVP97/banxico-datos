@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -19,8 +20,14 @@ interface SeriesReport {
 }
 
 export async function GET(request: Request) {
+	const expected = process.env.SYNC_SECRET;
 	const secret = request.headers.get("x-sync-secret");
-	if (secret !== process.env.SYNC_SECRET) {
+	if (!expected || !secret) {
+		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	}
+	const a = Buffer.from(secret);
+	const b = Buffer.from(expected);
+	if (a.length !== b.length || !timingSafeEqual(a, b)) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
